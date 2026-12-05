@@ -1,0 +1,40 @@
+{
+  "requests": [
+    {
+      "request_id": "req_evening_commute_01",
+      "listener_id": "usr_7781",
+      "request_ts": "2026-12-04T10:00:00Z",
+      "target_mood": "calm_night",
+      "slate_size": 8,
+      "blocked_artists": ["art_muted_star"],
+      "preferred_genres": ["synth_pop", "indie_folk", "neo_soul", "dream_pop"],
+      "listener_acoustic_profile": {
+        "tempo_bpm": 106.0,
+        "energy": 0.54,
+        "valence": 0.53,
+        "acousticness": 0.42,
+        "loudness_db": -7.8,
+        "danceability": 0.60
+      },
+      "positive_labels": ["trk_001", "trk_002", "trk_004", "trk_005", "trk_011"]
+    },
+    {
+      "request_id": "req_focus_studio_02",
+      "listener_id": "usr_9024",
+      "request_ts": "2026-12-04T14:30:00Z",
+      "target_mood": "warm_focus",
+      "slate_size": 6,
+      "blocked_artists": ["art_muted_star", "art_lu_fan"],
+      "preferred_genres": ["indie_folk", "ambient_jazz", "neo_soul"],
+      "listener_acoustic_profile": {
+        "tempo_bpm": 98.0,
+        "energy": 0.46,
+        "valence": 0.54,
+        "acousticness": 0.60,
+        "loudness_db": -8.9,
+        "danceability": 0.53
+      },
+      "positive_labels": ["trk_002", "trk_004", "trk_007", "trk_009"]
+    }
+  ]
+}

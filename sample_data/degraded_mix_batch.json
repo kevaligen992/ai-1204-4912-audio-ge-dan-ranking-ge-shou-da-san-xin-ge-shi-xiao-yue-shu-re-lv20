@@ -1,0 +1,122 @@
+{
+  "scenario_id": "degraded_stress_4912",
+  "request_ts": "2026-12-04T10:00:00Z",
+  "listener_id": "usr_degraded_test",
+  "blocked_artists": ["art_blocked_vip"],
+  "extreme_logit_tracks": [
+    {
+      "track_id": "deg_logit_pos",
+      "title": "Overdrive High Logit",
+      "artist_id": "art_deg_1",
+      "artist_name": "Signal One",
+      "genre": "synth_pop",
+      "mood": "calm_night",
+      "is_indie": true,
+      "indie_tier": "rising_indie",
+      "featured_pick": false,
+      "release_ts": "2026-12-01T00:00:00Z",
+      "valid_from": "2026-12-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z",
+      "channel": "mobile_feed",
+      "historical_position": 1,
+      "raw_skip_rate": 0.12,
+      "channel_engagement_raw": 0.85,
+      "acoustic_features": {
+        "tempo_bpm": 110.0,
+        "energy": 0.57,
+        "valence": 0.51,
+        "acousticness": 0.30,
+        "loudness_db": -7.5,
+        "danceability": 0.62
+      },
+      "head_logits": [420.0, 419.2, -420.0]
+    },
+    {
+      "track_id": "deg_ood_noise",
+      "title": "Corrupted Static Burst",
+      "artist_id": "art_deg_ood",
+      "artist_name": "Static Noise",
+      "genre": "noise",
+      "mood": "unknown",
+      "is_indie": false,
+      "indie_tier": "catalog",
+      "featured_pick": false,
+      "release_ts": "2026-12-01T00:00:00Z",
+      "valid_from": "2026-12-01T00:00:00Z",
+      "valid_until": "2027-01-01T00:00:00Z",
+      "channel": "mobile_feed",
+      "historical_position": 2,
+      "raw_skip_rate": 0.05,
+      "channel_engagement_raw": 0.99,
+      "acoustic_features": {
+        "tempo_bpm": 360.0,
+        "energy": 2.95,
+        "valence": -1.8,
+        "acousticness": 3.4,
+        "loudness_db": 28.0,
+        "danceability": -1.5
+      },
+      "head_logits": [6.0, 5.8, 5.5]
+    }
+  ],
+  "channel_scale_jump_records": [
+    {
+      "track_id": "ch_a_1",
+      "channel": "mobile_base",
+      "historical_position": 1,
+      "raw_skip_rate": 0.15,
+      "channel_engagement_raw": 0.40
+    },
+    {
+      "track_id": "ch_a_2",
+      "channel": "mobile_base",
+      "historical_position": 3,
+      "raw_skip_rate": 0.20,
+      "channel_engagement_raw": 0.70
+    },
+    {
+      "track_id": "ch_a_3",
+      "channel": "mobile_base",
+      "historical_position": 6,
+      "raw_skip_rate": 0.25,
+      "channel_engagement_raw": 0.95
+    },
+    {
+      "track_id": "ch_b_1",
+      "channel": "partner_300x",
+      "historical_position": 1,
+      "raw_skip_rate": 0.15,
+      "channel_engagement_raw": 120.0
+    },
+    {
+      "track_id": "ch_b_2",
+      "channel": "partner_300x",
+      "historical_position": 3,
+      "raw_skip_rate": 0.20,
+      "channel_engagement_raw": 210.0
+    },
+    {
+      "track_id": "ch_b_3",
+      "channel": "partner_300x",
+      "historical_position": 6,
+      "raw_skip_rate": 0.25,
+      "channel_engagement_raw": 285.0
+    }
+  ],
+  "expired_boundary_track": {
+    "track_id": "deg_expired_exact",
+    "title": "Boundary Cutoff Track",
+    "artist_id": "art_deg_exp",
+    "release_ts": "2026-11-01T00:00:00Z",
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_until": "2026-12-04T10:00:00Z"
+  },
+  "empty_positive_slice": {
+    "slate_track_ids": ["deg_logit_pos"],
+    "positive_labels": []
+  },
+  "batch_invariance_probe": {
+    "target_track_id": "deg_logit_pos",
+    "padded_batch_size": 6
+  }
+}

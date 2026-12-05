@@ -1,0 +1,20 @@
+services:
+  music-mix-rerank:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: music-mix-rerank-4912
+    ports:
+      - "${MUSIC_MIX_HOST_PORT:-18212}:8000"
+    environment:
+      MUSIC_MIX_HOST: "0.0.0.0"
+      MUSIC_MIX_PORT: "8000"
+      MUSIC_MIX_DB_PATH: "/app/runtime/music_mix.sqlite3"
+      MUSIC_MIX_DATA_DIR: "/app/sample_data"
+      MUSIC_MIX_POLICY_PATH: "/app/configs/music_mix_policy.json"
+    volumes:
+      - music_mix_runtime:/app/runtime
+    restart: unless-stopped
+
+volumes:
+  music_mix_runtime:

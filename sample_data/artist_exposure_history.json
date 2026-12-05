@@ -1,0 +1,40 @@
+{
+  "policy_version": "spacing-v1",
+  "exposures": [
+    {
+      "listener_id": "usr_7781",
+      "artist_id": "art_chen_duo",
+      "track_id": "trk_prev_901",
+      "slot_seq": 101,
+      "played_at": "2026-12-04T09:42:00Z"
+    },
+    {
+      "listener_id": "usr_7781",
+      "artist_id": "art_lu_fan",
+      "track_id": "trk_prev_902",
+      "slot_seq": 102,
+      "played_at": "2026-12-04T09:46:00Z"
+    },
+    {
+      "listener_id": "usr_7781",
+      "artist_id": "art_he_lan",
+      "track_id": "trk_prev_903",
+      "slot_seq": 103,
+      "played_at": "2026-12-04T09:50:00Z"
+    },
+    {
+      "listener_id": "usr_7781",
+      "artist_id": "art_bai_he",
+      "track_id": "trk_prev_904",
+      "slot_seq": 104,
+      "played_at": "2026-12-04T09:55:00Z"
+    },
+    {
+      "listener_id": "usr_9024",
+      "artist_id": "art_su_mian",
+      "track_id": "trk_prev_905",
+      "slot_seq": 201,
+      "played_at": "2026-12-04T14:22:00Z"
+    }
+  ]
+}
