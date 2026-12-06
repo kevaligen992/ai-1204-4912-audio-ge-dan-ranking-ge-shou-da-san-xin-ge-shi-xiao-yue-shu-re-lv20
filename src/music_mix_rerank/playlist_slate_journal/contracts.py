@@ -22,6 +22,7 @@ class JournalCommitReceipt:
     exposures_recorded: int
     quota_conserved: bool
     snapshot_path: str | None = None
+    calibration_version: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -32,6 +33,7 @@ class JournalCommitReceipt:
             "catalog_version": self.catalog_version,
             "spacing_policy_version": self.spacing_policy_version,
             "budget_version": self.budget_version,
+            "calibration_version": self.calibration_version,
             "total_tracks": self.total_tracks,
             "indie_tracks": self.indie_tracks,
             "exposures_recorded": self.exposures_recorded,
@@ -56,6 +58,7 @@ class JournalReplayRecord:
     reconciled: bool
     items: tuple[dict[str, Any], ...] = field(default_factory=tuple)
     audit_payload: dict[str, Any] = field(default_factory=dict)
+    calibration_version: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -66,6 +69,7 @@ class JournalReplayRecord:
             "catalog_version": self.catalog_version,
             "spacing_policy_version": self.spacing_policy_version,
             "budget_version": self.budget_version,
+            "calibration_version": self.calibration_version,
             "total_tracks": self.total_tracks,
             "indie_tracks": self.indie_tracks,
             "reconciled": self.reconciled,

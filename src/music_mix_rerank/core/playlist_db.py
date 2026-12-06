@@ -76,6 +76,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         catalog_version TEXT NOT NULL,
         spacing_policy_version TEXT NOT NULL,
         budget_version INTEGER NOT NULL,
+        calibration_version INTEGER NOT NULL DEFAULT 0,
         total_tracks INTEGER NOT NULL,
         indie_tracks INTEGER NOT NULL,
         reconciled INTEGER NOT NULL DEFAULT 1,
@@ -97,6 +98,59 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         spacing_rule TEXT NOT NULL,
         PRIMARY KEY (slate_id, position),
         FOREIGN KEY (slate_id) REFERENCES slate_journal(slate_id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS calibration_batches (
+        batch_id TEXT PRIMARY KEY,
+        feedback_digest TEXT NOT NULL,
+        status TEXT NOT NULL,
+        sample_count INTEGER NOT NULL,
+        sealed_ts TEXT NOT NULL,
+        received_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS calibration_publications (
+        calibration_version INTEGER PRIMARY KEY,
+        batch_id TEXT NOT NULL UNIQUE,
+        effective_channels TEXT NOT NULL,
+        ineffective_channels TEXT NOT NULL,
+        slot_summary TEXT NOT NULL,
+        receipt_json TEXT NOT NULL,
+        published_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS calibration_channel_states (
+        channel TEXT PRIMARY KEY,
+        active_version INTEGER NOT NULL,
+        sample_count INTEGER NOT NULL,
+        evidence_hash TEXT NOT NULL,
+        artifact_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS calibration_quarantine (
+        quarantine_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        batch_id TEXT NOT NULL,
+        channel TEXT NOT NULL,
+        track_id TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        observed_ts TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS calibration_slot_ledger (
+        entry_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        calibration_version INTEGER NOT NULL,
+        channel TEXT NOT NULL,
+        provisional_slots INTEGER NOT NULL,
+        reserved_slots INTEGER NOT NULL,
+        released_slots INTEGER NOT NULL,
+        recorded_at TEXT NOT NULL
     )
     """,
 )
@@ -174,10 +228,36 @@ class PlaylistDatabase:
         finally:
             conn.close()
 
+    @contextmanager
+    def immediate_transaction(self) -> Iterator[sqlite3.Connection]:
+        """Write-serialized transaction (BEGIN IMMEDIATE) for version-assigning publishers.
+
+        Concurrent publishers queue on the write lock instead of racing a deferred
+        read-then-write upgrade, so monotonic versions cannot be assigned twice.
+        """
+        conn = self.connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
     def initialize_schema(self) -> None:
         with self.transaction() as conn:
             for statement in SCHEMA_STATEMENTS:
                 conn.execute(statement)
+            self._ensure_column(conn, "slate_journal", "calibration_version", "INTEGER NOT NULL DEFAULT 0")
+
+    @staticmethod
+    def _ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
+        """Idempotently add a column to a pre-existing table created by an older schema."""
+        existing = {str(row["name"]) for row in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
     def journal_mode(self) -> str:
         conn = self.connect()

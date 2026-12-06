@@ -47,6 +47,7 @@ class PlaylistSlateJournalService:
         catalog_version: str,
         spacing_policy_version: str,
         quota_reservation: QuotaReservation,
+        calibration_version: int = 0,
     ) -> JournalCommitReceipt:
         """Persist slate, append artist exposures to M4, decrement indie quota in M6, and write JSON audit."""
         conn = self.db.connect()
@@ -92,6 +93,7 @@ class PlaylistSlateJournalService:
             spacing_policy_version=spacing_policy_version,
             budget_version=quota_status.budget_version,
             reconciled=quota_status.conserved,
+            calibration_version=calibration_version,
         )
 
         snapshot_str: str | None = None
@@ -102,6 +104,7 @@ class PlaylistSlateJournalService:
                 "catalog_version": catalog_version,
                 "spacing_policy_version": spacing_policy_version,
                 "budget_version": quota_status.budget_version,
+                "calibration_version": calibration_version,
                 "quota_conservation": quota_status.to_dict(),
                 "slate": slate.to_dict(),
             }
@@ -121,6 +124,7 @@ class PlaylistSlateJournalService:
             exposures_recorded=exposures_written,
             quota_conserved=quota_status.conserved,
             snapshot_path=snapshot_str,
+            calibration_version=calibration_version,
         )
 
     def replay_slate(self, slate_id: str) -> JournalReplayRecord | None:
@@ -134,7 +138,7 @@ class PlaylistSlateJournalService:
             rows = conn.execute(
                 """
                 SELECT slate_id, request_id, listener_id, request_ts,
-                       catalog_version, spacing_policy_version, budget_version,
+                       catalog_version, spacing_policy_version, budget_version, calibration_version,
                        total_tracks, indie_tracks, reconciled, created_at
                 FROM slate_journal
                 ORDER BY rowid DESC

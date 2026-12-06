@@ -23,8 +23,9 @@
 - `src/music_mix_rerank/mood_diversity_solver/`（M5）：曲风/情绪听感连贯性与滑动窗多样性求解及空正样本安全度量
 - `src/music_mix_rerank/indie_track_uplifter/`（M6）：独立新歌保量配额最大余额法守恒分配与 WAL 曝光扣减
 - `src/music_mix_rerank/playlist_slate_journal/`（M7）：跨模块终排落单、配额守恒对账、原子 JSON 快照与确定性审计回放
-- `sample_data/`：候选曲库、正常听众请求、歌手曝光历史、独立新歌配额排期与退化压测批次
-- `tests/`：7 个模块独立测试文件 + 1 个端到端集成测试文件
+- `src/music_mix_rerank/channel_calibration_registry/`（M8）：渠道反馈批证据复核与校准版本化发布、幂等回执、晚到样本隔离与扶持席位守恒回收
+- `sample_data/`：候选曲库、正常听众请求、歌手曝光历史、独立新歌配额排期、渠道反馈批次与退化压测批次
+- `tests/`：8 个模块独立测试文件 + 1 个端到端集成测试文件
 
 ## 快速运行
 
@@ -42,6 +43,9 @@ PYTHONPATH=src python3 -m music_mix_rerank.cli demo
 
 # 退化压测批次（极端 logit ±420、OOD 噪音轨、300x 渠道量纲跳变、版权边界失效、空正样本与批不变性）
 PYTHONPATH=src python3 -m music_mix_rerank.cli degraded
+
+# 渠道反馈校准发布（生效范围回执、幂等回放、晚到样本隔离、扶持席位回收与 scoped 重排）
+PYTHONPATH=src python3 -m music_mix_rerank.cli calibration
 
 # 指定听众与请求时刻执行单次重排
 PYTHONPATH=src python3 -m music_mix_rerank.cli rerank --listener usr_7781 --request-ts 2026-12-04T10:00:00Z --slate-size 8

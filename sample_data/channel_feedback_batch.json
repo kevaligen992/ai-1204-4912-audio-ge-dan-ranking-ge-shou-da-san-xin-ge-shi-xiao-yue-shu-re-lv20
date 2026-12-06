@@ -1,0 +1,28 @@
+{
+  "batch_id": "cfb_2026_12_w49",
+  "sealed_ts": "2026-12-05T00:00:00Z",
+  "samples": [
+    {"track_id": "trk_001", "channel": "mobile_feed", "historical_position": 4, "raw_skip_rate": 0.14, "channel_engagement_raw": 0.84, "observed_ts": "2026-12-04T09:00:00Z"},
+    {"track_id": "trk_003", "channel": "mobile_feed", "historical_position": 2, "raw_skip_rate": 0.16, "channel_engagement_raw": 0.81, "observed_ts": "2026-12-04T09:05:00Z"},
+    {"track_id": "trk_009", "channel": "mobile_feed", "historical_position": 6, "raw_skip_rate": 0.18, "channel_engagement_raw": 0.78, "observed_ts": "2026-12-04T09:10:00Z"},
+    {"track_id": "trk_012", "channel": "mobile_feed", "historical_position": 3, "raw_skip_rate": 0.15, "channel_engagement_raw": 0.79, "observed_ts": "2026-12-04T09:15:00Z"},
+
+    {"track_id": "trk_002", "channel": "desktop_hifi", "historical_position": 7, "raw_skip_rate": 0.19, "channel_engagement_raw": 42.5, "observed_ts": "2026-12-04T10:00:00Z"},
+    {"track_id": "trk_005", "channel": "desktop_hifi", "historical_position": 5, "raw_skip_rate": 0.17, "channel_engagement_raw": 38.0, "observed_ts": "2026-12-04T10:05:00Z"},
+    {"track_id": "trk_007", "channel": "desktop_hifi", "historical_position": 8, "raw_skip_rate": 0.21, "channel_engagement_raw": 49.0, "observed_ts": "2026-12-04T10:10:00Z"},
+
+    {"track_id": "trk_004", "channel": "car_audio", "historical_position": 1, "raw_skip_rate": 0.11, "channel_engagement_raw": 195.0, "observed_ts": "2026-12-04T11:00:00Z"},
+    {"track_id": "trk_011", "channel": "car_audio", "historical_position": 5, "raw_skip_rate": 0.13, "channel_engagement_raw": 240.0, "observed_ts": "2026-12-04T11:05:00Z"},
+
+    {"track_id": "trk_008", "channel": "smart_tv", "historical_position": 1, "raw_skip_rate": 0.08, "channel_engagement_raw": 0.92, "observed_ts": "2026-12-04T12:00:00Z"},
+
+    {"track_id": "trk_006", "channel": "partner_300x", "historical_position": 3, "raw_skip_rate": 0.15, "channel_engagement_raw": 220.0, "observed_ts": "2026-12-04T13:00:00Z"},
+    {"track_id": "trk_010", "channel": "partner_300x", "historical_position": 2, "raw_skip_rate": 0.10, "channel_engagement_raw": 52.0, "observed_ts": "2026-12-04T13:05:00Z"},
+    {"track_id": "trk_004", "channel": "partner_300x", "historical_position": 1, "raw_skip_rate": 0.11, "channel_engagement_raw": 195.0, "observed_ts": "2026-12-04T13:10:00Z"},
+    {"track_id": "trk_012", "channel": "partner_300x", "historical_position": 3, "raw_skip_rate": 0.15, "channel_engagement_raw": 79.0, "observed_ts": "2026-12-05T06:00:00Z"}
+  ],
+  "late_arrivals_after_publish": [
+    {"track_id": "trk_008", "channel": "smart_tv", "historical_position": 2, "raw_skip_rate": 0.09, "channel_engagement_raw": 0.95, "observed_ts": "2026-12-05T08:00:00Z"},
+    {"track_id": "trk_006", "channel": "car_audio", "historical_position": 3, "raw_skip_rate": 0.15, "channel_engagement_raw": 220.0, "observed_ts": "2026-12-05T08:30:00Z"}
+  ]
+}

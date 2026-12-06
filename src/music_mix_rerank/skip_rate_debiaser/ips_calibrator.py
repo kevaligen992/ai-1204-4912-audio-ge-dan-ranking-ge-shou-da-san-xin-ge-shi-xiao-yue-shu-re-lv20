@@ -7,6 +7,7 @@ import math
 from typing import Sequence
 
 from music_mix_rerank.skip_rate_debiaser.contracts import (
+    ChannelCalibrationAnchor,
     ChannelCalibrationSummary,
     DebiasedTrackSignal,
     SkipDebiasPolicy,
@@ -80,10 +81,20 @@ def debias_channel_group(
     channel: str,
     records: Sequence[TrackExposureFeedback],
     policy: SkipDebiasPolicy,
+    anchor: ChannelCalibrationAnchor | None = None,
 ) -> tuple[list[DebiasedTrackSignal], ChannelCalibrationSummary]:
-    """Debias position exposure and calibrate raw engagement scale for one heterogeneous channel."""
-    finite_raws = sorted(rec.channel_engagement_raw for rec in records if math.isfinite(rec.channel_engagement_raw))
-    snips_mean = compute_snips_baseline(records, policy)
+    """Debias position exposure and calibrate raw engagement scale for one heterogeneous channel.
+
+    When ``anchor`` is provided, quantile knots and the SNIPS baseline come from the published
+    calibration instead of the current (possibly unverified) batch, so reranking only consumes
+    reviewed calibration results.
+    """
+    if anchor is not None:
+        finite_raws = sorted(anchor.knots)
+        snips_mean = max(0.0, min(1.0, anchor.snips_baseline))
+    else:
+        finite_raws = sorted(rec.channel_engagement_raw for rec in records if math.isfinite(rec.channel_engagement_raw))
+        snips_mean = compute_snips_baseline(records, policy)
 
     total_ips = 0.0
     weights_by_idx: list[tuple[float, float]] = []

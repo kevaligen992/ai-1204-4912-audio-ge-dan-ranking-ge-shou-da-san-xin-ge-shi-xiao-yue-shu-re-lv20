@@ -13,8 +13,13 @@ from urllib.parse import parse_qs, urlparse
 from music_mix_rerank import __version__
 from music_mix_rerank.acoustic_affinity_scorer import AcousticAffinityService
 from music_mix_rerank.artist_spacing_guard import ArtistSpacingService
+from music_mix_rerank.channel_calibration_registry import (
+    ChannelCalibrationService,
+    ChannelFeedbackSample,
+)
 from music_mix_rerank.cli import (
     resolve_data_dir,
+    run_calibration_scenario,
     run_degraded_scenario,
     run_demo_scenario,
     run_playlist_pipeline,
@@ -34,12 +39,16 @@ ROUTE_TABLE: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/routes", "summary": "List available HTTP endpoints"},
     {"method": "GET", "path": "/api/v1/demo", "summary": "Run full demo rerank workflow"},
     {"method": "GET", "path": "/api/v1/degraded", "summary": "Run degraded stress batch verifying all TRAP safeguards"},
+    {"method": "GET", "path": "/api/v1/calibration/demo", "summary": "Run calibration publish, idempotent replay, and scoped rerank demo"},
     {"method": "POST", "path": "/api/v1/rerank", "summary": "Execute M1..M7 reranking and persist committed playlist"},
     {"method": "POST", "path": "/api/v1/score/affinity", "summary": "Run M1 acoustic affinity scoring and OOD filtering"},
     {"method": "POST", "path": "/api/v1/debias/skip", "summary": "Run M2 IPS debiasing and channel quantile calibration"},
     {"method": "GET", "path": "/api/v1/quota/status", "summary": "Inspect M6 indie quota budgets and conservation"},
     {"method": "POST", "path": "/api/v1/quota/allocate", "summary": "Compute M6 Largest-Remainder slot allocation"},
     {"method": "GET", "path": "/api/v1/journal/reconcile", "summary": "Run M7 journal conservation audit and recent list"},
+    {"method": "POST", "path": "/api/v1/calibration/publish", "summary": "Publish a sealed channel feedback batch with idempotent receipt"},
+    {"method": "POST", "path": "/api/v1/calibration/late-samples", "summary": "Quarantine late-arriving channel samples without mutating published state"},
+    {"method": "GET", "path": "/api/v1/calibration/active", "summary": "Inspect the active calibration scope and uplift slot pool"},
 )
 
 
@@ -101,6 +110,41 @@ def dispatch(
                 policy_path=policy_path,
             )
 
+        if verb == "GET" and route == "/api/v1/calibration/demo":
+            return HTTPStatus.OK, run_calibration_scenario(
+                db_path=None,
+                data_dir=source_dir,
+                policy_path=policy_path,
+            )
+
+        if verb == "POST" and route == "/api/v1/calibration/publish":
+            db = PlaylistDatabase(active_db_path)
+            calibration_svc = ChannelCalibrationService.from_policy_dict(db, policy)
+            receipt = calibration_svc.publish_batch_dict(body)
+            return HTTPStatus.OK, receipt.to_dict()
+
+        if verb == "POST" and route == "/api/v1/calibration/late-samples":
+            db = PlaylistDatabase(active_db_path)
+            calibration_svc = ChannelCalibrationService.from_policy_dict(db, policy)
+            batch_id = str(body.get("batch_id", ""))
+            samples = [ChannelFeedbackSample.from_dict(dict(item)) for item in body.get("samples", [])]
+            quarantined = calibration_svc.submit_late_samples(batch_id, samples)
+            return HTTPStatus.OK, {
+                "batch_id": batch_id,
+                "quarantined_count": len(quarantined),
+                "quarantined": [item.to_dict() for item in quarantined],
+            }
+
+        if verb == "GET" and route == "/api/v1/calibration/active":
+            db = PlaylistDatabase(active_db_path)
+            calibration_svc = ChannelCalibrationService.from_policy_dict(db, policy)
+            active = calibration_svc.active_publication()
+            return HTTPStatus.OK, {
+                "active_publication": active.to_dict() if active else None,
+                "pool_status": calibration_svc.pool_status(),
+                "quarantine": calibration_svc.quarantine_list(),
+            }
+
         if verb == "POST" and route == "/api/v1/score/affinity":
             tracks = body.get("tracks", [])
             profile = body.get("listener_acoustic_profile", policy["acoustic_affinity"]["corpus_mean"])
@@ -139,6 +183,7 @@ def dispatch(
             seeded = seed_workspace_state(db, policy, source_dir, overwrite_quota=False)
             tracks = body.get("tracks") or seeded["tracks"]
             schedule_id = str(body.get("schedule_id", seeded["schedule_id"]))
+            calibration_svc = ChannelCalibrationService.from_policy_dict(db, policy)
             req_payload = {
                 "request_id": body.get("request_id", "api_rerank"),
                 "listener_id": body.get("listener_id", "usr_7781"),
@@ -160,6 +205,7 @@ def dispatch(
                 policy=policy,
                 snapshot_dir=active_db_path.parent / "snapshots",
                 catalog_version=seeded["catalog_version"],
+                calibration_svc=calibration_svc,
             )
             return HTTPStatus.OK, result
 

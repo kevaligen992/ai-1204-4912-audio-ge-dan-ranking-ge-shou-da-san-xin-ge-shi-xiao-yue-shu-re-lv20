@@ -38,6 +38,28 @@ class SkipDebiasPolicy:
 
 
 @dataclass(frozen=True)
+class ChannelCalibrationAnchor:
+    """Externally published per-channel calibration parameters (quantile knots + SNIPS baseline).
+
+    Produced by a versioned calibration publication; the rerank pipeline applies the anchor
+    instead of re-deriving calibration from unverified in-batch feedback.
+    """
+
+    channel: str
+    knots: tuple[float, ...]
+    snips_baseline: float
+    version: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "channel": self.channel,
+            "knots": [round(k, 6) for k in self.knots],
+            "snips_baseline": round(self.snips_baseline, 6),
+            "version": self.version,
+        }
+
+
+@dataclass(frozen=True)
 class TrackExposureFeedback:
     """Observed skip and channel engagement feedback at historical display position."""
 

@@ -6,6 +6,7 @@ from collections import defaultdict
 from typing import Any, Mapping, Sequence
 
 from music_mix_rerank.skip_rate_debiaser.contracts import (
+    ChannelCalibrationAnchor,
     ChannelCalibrationSummary,
     DebiasedTrackSignal,
     DebiasReport,
@@ -26,8 +27,19 @@ class SkipRateDebiasService:
         section = policy_config.get("skip_debiaser", policy_config)
         return cls(SkipDebiasPolicy.from_dict(dict(section)))
 
-    def debias_batch(self, records: Sequence[TrackExposureFeedback]) -> DebiasReport:
-        """Group feedback by channel, apply IPS debiasing and quantile calibration, and preserve input order."""
+    def debias_batch(
+        self,
+        records: Sequence[TrackExposureFeedback],
+        anchors: Mapping[str, ChannelCalibrationAnchor] | None = None,
+        strict_scope: bool = False,
+    ) -> DebiasReport:
+        """Group feedback by channel, apply IPS debiasing and quantile calibration, and preserve input order.
+
+        When ``anchors`` is provided, channels with a published anchor are calibrated from it.
+        With ``strict_scope=True``, channels outside the published scope fall back to a neutral
+        anchor (quantile 0.5, smoothing-prior baseline) instead of self-calibrating from
+        unverified in-batch feedback.
+        """
         if not records:
             return DebiasReport(signals=tuple(), channel_summaries=tuple())
 
@@ -39,7 +51,17 @@ class SkipRateDebiasService:
         summaries: list[ChannelCalibrationSummary] = []
 
         for channel in sorted(grouped):
-            channel_signals, summary = debias_channel_group(channel, grouped[channel], self.policy)
+            anchor: ChannelCalibrationAnchor | None = None
+            if anchors is not None:
+                anchor = anchors.get(channel)
+                if anchor is None and strict_scope:
+                    anchor = ChannelCalibrationAnchor(
+                        channel=channel,
+                        knots=tuple(),
+                        snips_baseline=self.policy.smoothing_prior,
+                        version=0,
+                    )
+            channel_signals, summary = debias_channel_group(channel, grouped[channel], self.policy, anchor=anchor)
             summaries.append(summary)
             for sig in channel_signals:
                 by_track[sig.track_id] = sig
@@ -50,10 +72,15 @@ class SkipRateDebiasService:
             channel_summaries=tuple(summaries),
         )
 
-    def debias_raw_dicts(self, raw_records: Sequence[Mapping[str, Any]]) -> DebiasReport:
+    def debias_raw_dicts(
+        self,
+        raw_records: Sequence[Mapping[str, Any]],
+        anchors: Mapping[str, ChannelCalibrationAnchor] | None = None,
+        strict_scope: bool = False,
+    ) -> DebiasReport:
         """Adapter accepting raw JSON records."""
         parsed = [TrackExposureFeedback.from_dict(dict(item)) for item in raw_records]
-        return self.debias_batch(parsed)
+        return self.debias_batch(parsed, anchors=anchors, strict_scope=strict_scope)
 
     def verify_scale_jump_invariance(
         self,

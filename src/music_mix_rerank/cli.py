@@ -19,6 +19,11 @@ from music_mix_rerank.artist_spacing_guard import (
     ArtistSpacingService,
     SpacingCandidateInput,
 )
+from music_mix_rerank.channel_calibration_registry import (
+    ChannelCalibrationService,
+    ChannelFeedbackBatch,
+    ChannelFeedbackSample,
+)
 from music_mix_rerank.core.playlist_db import (
     DEFAULT_DATA_DIR,
     DEFAULT_POLICY_PATH,
@@ -94,8 +99,14 @@ def run_playlist_pipeline(
     policy: Mapping[str, Any],
     snapshot_dir: str | Path | None = None,
     catalog_version: str = "cat-v1",
+    calibration_svc: ChannelCalibrationService | None = None,
 ) -> dict[str, Any]:
-    """Execute full M1..M7 pipeline for one listener playlist rerank request."""
+    """Execute full M1..M7 pipeline for one listener playlist rerank request.
+
+    When ``calibration_svc`` has an active publication, M2 consumes only the published
+    per-channel calibration anchors (strict scope); the committed slate records the
+    referenced ``calibration_version`` for audit replay.
+    """
     affinity_svc = AcousticAffinityService.from_policy_dict(policy)
     debias_svc = SkipRateDebiasService.from_policy_dict(policy)
     recency_svc = ReleaseRecencyService.from_policy_dict(db, policy)
@@ -121,8 +132,24 @@ def run_playlist_pipeline(
     windows = [TrackReleaseWindow.from_dict(item, catalog_version=catalog_version) for item in tracks]
     recency_svc.sync_release_windows(windows, catalog_version=catalog_version)
 
+    calibration_scope: dict[str, Any] = {"calibration_version": 0, "strict_scope": False, "effective_channels": []}
+    anchors = None
+    strict_scope = False
+    if calibration_svc is not None:
+        publication = calibration_svc.active_publication()
+        if publication is not None:
+            anchors = calibration_svc.active_anchors()
+            strict_scope = True
+            calibration_scope = {
+                "calibration_version": publication.calibration_version,
+                "strict_scope": True,
+                "effective_channels": list(publication.effective_channels),
+                "ineffective_channels": list(publication.ineffective_channels),
+                "allocatable_pool": publication.allocatable_pool,
+            }
+
     affinity_report = affinity_svc.score_raw_dicts(tracks, listener_profile)
-    debias_report = debias_svc.debias_raw_dicts(tracks)
+    debias_report = debias_svc.debias_raw_dicts(tracks, anchors=anchors, strict_scope=strict_scope)
     recency_report = recency_svc.evaluate_tracks(query_ts=request_ts, windows=windows)
 
     spacing_candidates = [
@@ -172,6 +199,7 @@ def run_playlist_pipeline(
         catalog_version=recency_report.catalog_version,
         spacing_policy_version=spacing_report.policy_version,
         quota_reservation=quota_reservation,
+        calibration_version=int(calibration_scope["calibration_version"]),
     )
     reconciliation = journal_svc.reconcile(schedule_id=schedule_id)
 
@@ -179,6 +207,7 @@ def run_playlist_pipeline(
         "request_id": request_id,
         "listener_id": listener_id,
         "request_ts": request_ts,
+        "calibration_scope": calibration_scope,
         "affinity_summary": {
             "accepted": len(affinity_report.accepted_ids),
             "rejected_ood": list(affinity_report.rejected_ood_ids),
@@ -331,6 +360,77 @@ def run_degraded_scenario(
             temp_ctx.cleanup()
 
 
+def run_calibration_scenario(
+    db_path: str | Path | None = None,
+    data_dir: str | Path | None = None,
+    policy_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Publish a channel feedback batch, prove idempotent replay and late-sample quarantine,
+    then rerank the next playlist strictly against the published calibration scope."""
+    policy = load_mix_policy(policy_path or DEFAULT_POLICY_PATH)
+    source_dir = resolve_data_dir(data_dir)
+    batch_doc = _load_json(source_dir / "channel_feedback_batch.json")
+
+    temp_ctx: tempfile.TemporaryDirectory[str] | None = None
+    if db_path is None:
+        temp_ctx = tempfile.TemporaryDirectory(prefix="music_mix_calibration_")
+        active_db = Path(temp_ctx.name) / "calibration.sqlite3"
+        snapshot_dir = Path(temp_ctx.name) / "snapshots"
+    else:
+        active_db = Path(db_path)
+        snapshot_dir = active_db.parent / "snapshots"
+
+    try:
+        db = PlaylistDatabase(active_db)
+        seeded = seed_workspace_state(db, policy, source_dir, overwrite_quota=True)
+        calibration_svc = ChannelCalibrationService.from_policy_dict(db, policy)
+
+        batch = ChannelFeedbackBatch.from_dict(dict(batch_doc))
+        receipt = calibration_svc.publish_batch(batch)
+        replay = calibration_svc.publish_batch(batch)
+
+        late_samples = [
+            ChannelFeedbackSample.from_dict(dict(item)) for item in batch_doc.get("late_arrivals_after_publish", [])
+        ]
+        quarantined = calibration_svc.submit_late_samples(batch.batch_id, late_samples)
+
+        requests_doc = _load_json(source_dir / "listener_requests.json")
+        first_request = dict(requests_doc.get("requests", [{}])[0])
+        pipeline_run = run_playlist_pipeline(
+            request_payload=first_request,
+            tracks=seeded["tracks"],
+            schedule_id=seeded["schedule_id"],
+            db=db,
+            policy=policy,
+            snapshot_dir=snapshot_dir,
+            catalog_version=seeded["catalog_version"],
+            calibration_svc=calibration_svc,
+        )
+
+        active = calibration_svc.active_publication()
+        return {
+            "mode": "calibration",
+            "db_journal_mode": db.journal_mode(),
+            "publish_receipt": receipt.to_dict(),
+            "idempotent_replay": {
+                "calibration_version": replay.calibration_version,
+                "idempotent_replay": replay.idempotent_replay,
+                "version_unchanged": replay.calibration_version == receipt.calibration_version,
+            },
+            "late_samples_quarantined": [item.to_dict() for item in quarantined],
+            "pool_status": calibration_svc.pool_status(),
+            "active_publication": active.to_dict() if active else None,
+            "next_playlist": {
+                "calibration_scope": pipeline_run["calibration_scope"],
+                "commit_receipt": pipeline_run["commit_receipt"],
+                "reconciliation_ok": pipeline_run["reconciliation"]["all_checks_passed"],
+            },
+        }
+    finally:
+        if temp_ctx is not None:
+            temp_ctx.cleanup()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="music_mix_rerank",
@@ -343,6 +443,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("demo", help="Run normal playlist reranking demo across sample requests")
     sub.add_parser("degraded", help="Run degraded stress batch verifying all TRAP safeguards")
+    sub.add_parser("calibration", help="Publish channel feedback calibration and rerank against its scope")
 
     rerank_p = sub.add_parser("rerank", help="Run reranking for a specific listener")
     rerank_p.add_argument("--listener", default="usr_7781", help="Listener ID")
@@ -371,10 +472,13 @@ def main(argv: list[str] | None = None) -> int:
         result = run_demo_scenario(db_path=args.db, data_dir=data_dir, policy_path=args.policy)
     elif args.command == "degraded":
         result = run_degraded_scenario(db_path=args.db, data_dir=data_dir, policy_path=args.policy)
+    elif args.command == "calibration":
+        result = run_calibration_scenario(db_path=args.db, data_dir=data_dir, policy_path=args.policy)
     elif args.command == "rerank":
         db_target = Path(args.db) if args.db else Path(os.environ.get("MUSIC_MIX_DB_PATH", "./runtime/music_mix.sqlite3"))
         db = PlaylistDatabase(db_target)
         seeded = seed_workspace_state(db, policy, data_dir, overwrite_quota=False)
+        calibration_svc = ChannelCalibrationService.from_policy_dict(db, policy)
         req_payload = {
             "request_id": f"cli_{args.listener}_{args.request_ts}",
             "listener_id": args.listener,
@@ -392,6 +496,7 @@ def main(argv: list[str] | None = None) -> int:
             policy=policy,
             snapshot_dir=db_target.parent / "snapshots",
             catalog_version=seeded["catalog_version"],
+            calibration_svc=calibration_svc,
         )
     elif args.command == "quota":
         db_target = Path(args.db) if args.db else Path(os.environ.get("MUSIC_MIX_DB_PATH", "./runtime/music_mix.sqlite3"))

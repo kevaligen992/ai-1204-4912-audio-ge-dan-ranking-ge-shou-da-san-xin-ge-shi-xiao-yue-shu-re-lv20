@@ -62,5 +62,9 @@
     "default_indie_ratio": 0.375,
     "min_guaranteed_slots": 2,
     "max_tier_share": 0.65
+  },
+  "channel_calibration": {
+    "min_samples_per_channel": 3,
+    "uplift_slots_per_channel": 2
   }
 }

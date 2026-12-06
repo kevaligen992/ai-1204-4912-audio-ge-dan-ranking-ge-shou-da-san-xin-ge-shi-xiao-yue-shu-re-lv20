@@ -50,6 +50,7 @@ def insert_slate_journal_rows(
     spacing_policy_version: str,
     budget_version: int,
     reconciled: bool,
+    calibration_version: int = 0,
 ) -> None:
     """Write journal header and ordered slate_items into SQLite WAL inside one transaction."""
     created_at = utc_now_iso()
@@ -61,9 +62,9 @@ def insert_slate_journal_rows(
             """
             INSERT INTO slate_journal (
                 slate_id, request_id, listener_id, request_ts,
-                catalog_version, spacing_policy_version, budget_version,
+                catalog_version, spacing_policy_version, budget_version, calibration_version,
                 total_tracks, indie_tracks, reconciled, audit_payload, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 slate_id,
@@ -73,6 +74,7 @@ def insert_slate_journal_rows(
                 catalog_version,
                 spacing_policy_version,
                 budget_version,
+                calibration_version,
                 len(slate.items),
                 indie_count,
                 1 if reconciled else 0,
@@ -120,7 +122,7 @@ def fetch_replay_record(db: PlaylistDatabase, slate_id: str) -> JournalReplayRec
         header = conn.execute(
             """
             SELECT slate_id, request_id, listener_id, request_ts,
-                   catalog_version, spacing_policy_version, budget_version,
+                   catalog_version, spacing_policy_version, budget_version, calibration_version,
                    total_tracks, indie_tracks, reconciled, audit_payload
             FROM slate_journal
             WHERE slate_id = ?
@@ -170,6 +172,7 @@ def fetch_replay_record(db: PlaylistDatabase, slate_id: str) -> JournalReplayRec
         reconciled=bool(header["reconciled"]),
         items=items,
         audit_payload=audit_payload,
+        calibration_version=int(header["calibration_version"]),
     )
 
 
